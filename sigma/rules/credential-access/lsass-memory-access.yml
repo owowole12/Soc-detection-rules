@@ -1,0 +1,46 @@
+title: Suspicious Access to LSASS Memory (Credential Dumping)
+id: b8e2d3c4-4f9a-5g03-c2b3-0d5e6f7a8b9c
+status: stable
+description: |
+    Detects processes accessing LSASS memory with access rights commonly
+    associated with credential dumping tools like Mimikatz, ProcDump, or Task Manager.
+    LSASS stores NTLM hashes, Kerberos tickets, and cleartext credentials in memory.
+references:
+    - https://attack.mitre.org/techniques/T1003/001/
+    - https://www.elastic.co/blog/detecting-credential-dumping-with-sysmon
+author: Lookup World SOC Lab
+date: 2024-01-20
+tags:
+    - attack.credential_access
+    - attack.t1003.001
+logsource:
+    category: process_access
+    product: windows
+    service: sysmon
+detection:
+    selection:
+        EventID: 10
+        TargetImage|endswith: '\lsass.exe'
+        GrantedAccess|contains:
+            - '0x1010'
+            - '0x1410'
+            - '0x147a'
+            - '0x1fffff'
+            - '0x1038'
+            - '0x40'
+    filter_legit:
+        SourceImage|startswith:
+            - 'C:\Windows\System32\'
+            - 'C:\Windows\SysWOW64\'
+            - 'C:\Program Files\Windows Defender\'
+    condition: selection and not filter_legit
+falsepositives:
+    - Security tools performing memory analysis
+    - Antivirus live memory scanning
+    - Legitimate EDR agents
+level: critical
+fields:
+    - SourceImage
+    - TargetImage
+    - GrantedAccess
+    - CallTrace

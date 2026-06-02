@@ -1,0 +1,168 @@
+# ============================================================
+# SOC Detection Rules — Elastic KQL
+# Author: Lookup World SOC Lab
+# MITRE ATT&CK Mapped | v1.0
+# ============================================================
+# Each rule block contains:
+#   name, tactic, technique, kql query, severity, index, notes
+# ============================================================
+
+
+# ─────────────────────────────────────────────
+# T1566 — Phishing: Suspicious Email Attachment
+# ─────────────────────────────────────────────
+# Name: Phishing Email with Executable Attachment
+# Index: logs-*
+# Severity: high
+# Technique: T1566.001
+
+event.dataset: "email" and file.extension: ("exe" or "vbs" or "js" or "ps1" or "hta" or "bat" or "cmd" or "scr") and not email.sender.address: *@yourdomain.com
+
+
+# ─────────────────────────────────────────────
+# T1078 — Brute Force Login Attempts
+# ─────────────────────────────────────────────
+# Name: Multiple Failed Authentication Events
+# Index: winlogbeat-*
+# Severity: high
+# Technique: T1078
+# Note: Use threshold rule — count > 10 in 5 minutes
+
+event.code: "4625" and winlog.event_data.LogonType: "3"
+
+
+# ─────────────────────────────────────────────
+# T1059.001 — Suspicious PowerShell Execution
+# ─────────────────────────────────────────────
+# Name: PowerShell with Encoded Command or Download Cradle
+# Index: winlogbeat-*
+# Severity: high
+# Technique: T1059.001
+
+event.code: "4104" and (
+  powershell.file.script_block_text: (*-EncodedCommand* or *-enc* or *IEX* or *Invoke-Expression* or *DownloadString* or *WebClient* or *-nop* or *-noprofile* or *bypass*)
+)
+
+
+# ─────────────────────────────────────────────
+# T1053.005 — Scheduled Task Creation
+# ─────────────────────────────────────────────
+# Name: New Scheduled Task Created (Non-Standard)
+# Index: winlogbeat-*
+# Severity: high
+# Technique: T1053.005
+
+event.code: "4698" and not winlog.event_data.TaskName: (*Microsoft* or *Windows* or *Adobe* or *Google*)
+
+
+# ─────────────────────────────────────────────
+# T1547.001 — Registry Run Key Persistence
+# ─────────────────────────────────────────────
+# Name: Registry Run Key Modified by Non-System Process
+# Index: winlogbeat-* (Sysmon)
+# Severity: high
+# Technique: T1547.001
+
+event.code: "13" and registry.path: (*\\Run\\* or *\\RunOnce\\*) and not process.executable: (*\\Windows\\* or *\\Program Files*)
+
+
+# ─────────────────────────────────────────────
+# T1136.001 — New Local User Account Created
+# ─────────────────────────────────────────────
+# Name: Local Account Creation
+# Index: winlogbeat-*
+# Severity: critical
+# Technique: T1136.001
+
+event.code: "4720"
+
+
+# ─────────────────────────────────────────────
+# T1003.001 — LSASS Memory Access
+# ─────────────────────────────────────────────
+# Name: Suspicious LSASS Access from Non-System Process
+# Index: winlogbeat-* (Sysmon Event 10)
+# Severity: critical
+# Technique: T1003.001
+
+event.code: "10" and winlog.event_data.TargetImage: *lsass.exe and not winlog.event_data.SourceImage: (*\\Windows\\System32\\* or *\\Windows\\SysWOW64\\*)
+
+
+# ─────────────────────────────────────────────
+# T1558.003 — Kerberoasting
+# ─────────────────────────────────────────────
+# Name: RC4 Kerberos TGS Request (Kerberoasting)
+# Index: winlogbeat-*
+# Severity: critical
+# Technique: T1558.003
+# Note: Use threshold — count > 5 per user in 1 hour
+
+event.code: "4769" and winlog.event_data.TicketEncryptionType: "0x17" and not winlog.event_data.ServiceName: *$
+
+
+# ─────────────────────────────────────────────
+# T1070.001 — Event Log Cleared
+# ─────────────────────────────────────────────
+# Name: Windows Security or System Log Cleared
+# Index: winlogbeat-*
+# Severity: critical
+# Technique: T1070.001
+
+event.code: ("1102" or "104")
+
+
+# ─────────────────────────────────────────────
+# T1562.001 — Security Tool Disabled
+# ─────────────────────────────────────────────
+# Name: Windows Defender or AV Service Stopped
+# Index: winlogbeat-*
+# Severity: critical
+# Technique: T1562.001
+
+event.code: ("7036" or "7040") and message: (*Defender* or *antivirus* or *firewall*) and message: (*stopped* or *disabled*)
+
+
+# ─────────────────────────────────────────────
+# T1550.002 — Pass the Hash
+# ─────────────────────────────────────────────
+# Name: NTLM Network Logon from Suspicious Source
+# Index: winlogbeat-*
+# Severity: critical
+# Technique: T1550.002
+# Note: Use threshold — dc(host.name) > 3 per user in 10 min
+
+event.code: "4624" and winlog.event_data.LogonType: "3" and winlog.event_data.AuthenticationPackageName: "NTLM" and not winlog.event_data.SubjectUserName: (SYSTEM or ANONYMOUS* or *$)
+
+
+# ─────────────────────────────────────────────
+# T1021.001 — RDP Lateral Movement
+# ─────────────────────────────────────────────
+# Name: RDP Login to Multiple Hosts from Single Source
+# Index: winlogbeat-*
+# Severity: high
+# Technique: T1021.001
+# Note: Use threshold — dc(host.name) > 3 per source.ip
+
+event.code: "4624" and winlog.event_data.LogonType: "10"
+
+
+# ─────────────────────────────────────────────
+# T1048.003 — DNS Exfiltration
+# ─────────────────────────────────────────────
+# Name: Long DNS Query Strings (Possible DNS Tunnelling)
+# Index: logs-network.dns-*
+# Severity: high
+# Technique: T1048.003
+
+dns.question.name: * and not dns.question.type: (PTR or MX) and dns.question.name.length >= 50
+
+
+# ─────────────────────────────────────────────
+# T1055 — Process Injection (CreateRemoteThread)
+# ─────────────────────────────────────────────
+# Name: Remote Thread Created in Foreign Process
+# Index: winlogbeat-* (Sysmon Event 8)
+# Severity: critical
+# Technique: T1055
+
+event.code: "8" and not winlog.event_data.SourceImage: (*\\Windows\\System32\\* and *\\Windows\\System32\\*)

@@ -1,0 +1,43 @@
+name: Validate Detection Rules
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  validate-sigma-rules:
+    runs-on: ubuntu-latest
+    name: Validate Sigma Rules
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+
+    - name: Install dependencies
+      run: |
+        pip install pyyaml
+
+    - name: Validate all Sigma rules
+      run: |
+        python tests/validate_sigma.py --dir sigma/rules --json validation-report.json
+
+    - name: Upload validation report
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: validation-report
+        path: validation-report.json
+
+    - name: Rule count summary
+      run: |
+        echo "=== Detection Rules Summary ==="
+        find sigma/rules -name "*.yml" | wc -l | xargs echo "Total Sigma rules:"
+        find splunk -name "*.conf" | wc -l | xargs echo "Splunk rule files:"
+        find elastic -name "*.txt" | wc -l | xargs echo "Elastic rule files:"

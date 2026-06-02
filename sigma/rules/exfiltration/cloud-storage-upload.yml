@@ -1,0 +1,40 @@
+title: Large Data Upload to Cloud Storage Service
+id: h4k8j9i0-0l5g-1m69-i8h9-6j1e2f3g4h5i
+status: stable
+description: |
+    Detects unusually large data uploads to cloud storage services like
+    Mega, Google Drive, Dropbox, or OneDrive which may indicate data exfiltration.
+references:
+    - https://attack.mitre.org/techniques/T1567/002/
+author: Lookup World SOC Lab
+date: 2024-02-20
+tags:
+    - attack.exfiltration
+    - attack.t1567.002
+logsource:
+    category: proxy
+detection:
+    selection:
+        cs-host|contains:
+            - 'mega.nz'
+            - 'mega.co.nz'
+            - 'megaupload.com'
+            - 'anonfiles.com'
+            - 'transfer.sh'
+            - 'gofile.io'
+            - 'file.io'
+            - 'sendspace.com'
+        RequestMethod: 'POST'
+    large_upload:
+        BytesSent|gte: 10485760
+    condition: selection and large_upload
+falsepositives:
+    - Authorized use of cloud storage for business
+    - Developer uploads to cloud services
+level: high
+fields:
+    - src_ip
+    - cs-host
+    - cs-uri-stem
+    - BytesSent
+    - cs-username

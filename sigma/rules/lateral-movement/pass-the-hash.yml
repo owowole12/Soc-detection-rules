@@ -1,0 +1,43 @@
+title: Pass the Hash — NTLM Lateral Movement
+id: c9f3e4d5-5g0b-6h14-d3c4-1e6f7a8b9c0d
+status: stable
+description: |
+    Detects Pass-the-Hash attacks where attackers use stolen NTLM hashes to
+    authenticate to remote systems without knowing the cleartext password.
+    Indicated by network logons using NTLM from non-standard processes.
+references:
+    - https://attack.mitre.org/techniques/T1550/002/
+    - https://blog.stealthbits.com/passing-the-hash-with-mimikatz
+author: Lookup World SOC Lab
+date: 2024-02-01
+tags:
+    - attack.lateral_movement
+    - attack.t1550.002
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4624
+        LogonType: 3
+        AuthenticationPackageName: NTLM
+        WorkstationName|not: '-'
+    filter_machine_accounts:
+        SubjectUserName|endswith: '$'
+    filter_anonymous:
+        SubjectUserName:
+            - 'ANONYMOUS LOGON'
+            - '-'
+    filter_system:
+        SubjectUserSid: 'S-1-5-18'
+    condition: selection and not (filter_machine_accounts or filter_anonymous or filter_system)
+falsepositives:
+    - Legacy applications using NTLM authentication
+    - Network shares accessed via mapped drives
+    - Some backup solutions
+level: critical
+fields:
+    - SubjectUserName
+    - WorkstationName
+    - IpAddress
+    - LogonProcessName

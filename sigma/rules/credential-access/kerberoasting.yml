@@ -1,0 +1,38 @@
+title: Kerberoasting — RC4 Encrypted Kerberos Service Ticket Request
+id: d0g4f5e6-6h1c-7i25-e4d5-2f7a8b9c0d1e
+status: stable
+description: |
+    Detects Kerberoasting attacks where an authenticated domain user requests
+    Kerberos service tickets (TGS) encrypted with RC4 (0x17) for offline brute-force cracking.
+    Attackers target service accounts with SPNs to extract their password hashes.
+references:
+    - https://attack.mitre.org/techniques/T1558/003/
+    - https://www.harmj0y.net/blog/powershell/kerberoasting-without-mimikatz/
+author: Lookup World SOC Lab
+date: 2024-02-10
+tags:
+    - attack.credential_access
+    - attack.t1558.003
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4769
+        TicketEncryptionType: '0x17'
+    filter_computer_accounts:
+        ServiceName|endswith: '$'
+    filter_local:
+        ServiceName:
+            - 'krbtgt'
+            - 'kadmin/changepw'
+    condition: selection and not (filter_computer_accounts or filter_local)
+falsepositives:
+    - Legacy applications requiring RC4 encryption
+    - Older Kerberos clients that don't support AES
+level: critical
+fields:
+    - SubjectUserName
+    - ServiceName
+    - TicketEncryptionType
+    - IpAddress
